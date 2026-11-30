@@ -1,0 +1,30 @@
+name: Verify iOS build and launch
+on:
+  push:
+    branches: ['verify/ios-7bc96989ad']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build and launch on an iPhone simulator
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device"
+          xcodebuild -project ScreenshotCapture.xcodeproj -scheme ScreenshotCapture -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/CaptureBuild" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/CaptureBuild/Build/Products/Debug-iphonesimulator/ScreenshotCapture.app"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" com.example.screenshotcapture
