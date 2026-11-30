@@ -1,18 +1,13 @@
 # Design
 
-## Product surface
-
-An operating tool for a high-consequence, permission-gated capture task. The interface prioritizes legibility, clear system boundaries, and one unambiguous next action.
+Both apps pair the camera cat from the launcher with a forest-green capture card, a warm paper background and framed line icons. Expandable rows keep instructions close to the capture method they describe.
 
 ## Android
 
-- Material 3 structure: top app bar, full-width action buttons, and a native alert dialog for the launchable-app picker.
-- The selected target is visible before the capture action becomes enabled.
-- System permission is never represented as a faux confirmation: Android's MediaProjection dialog is the consent surface.
-- Status language names recovery: select an app or grant permission.
+The first card shows the floating service's current state and one action to start or stop it. Android handles overlay and MediaProjection consent. Returning from overlay settings continues the authorization flow, and cancelling capture leaves the start action available.
+
+The three method names on the home screen match the floating toolbar. Opening a method shows instructions. During capture, the toolbar hides so the saved image contains the selected screen. The folder row opens the system file picker at the screenshot destination.
 
 ## iOS
 
-- SwiftUI `NavigationStack` and grouped `List` provide a native explanatory settings-like screen.
-- Semantic system colors, SF Symbols, and Dynamic Type defaults are retained.
-- The unavailable cross-app capture capability is stated directly, with system-supported alternatives.
+The first card explains that cross-app screenshots use system controls. Expandable guides cover device buttons, AssistiveTouch and Control Center recording. The help sheet explains cross-app access and system volume. Text follows Dynamic Type, and the layout gives instructions more room at accessibility sizes.

@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -14,6 +15,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioManager
@@ -38,6 +40,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.hypot
 
 class FloatingCaptureService : Service() {
@@ -148,29 +152,33 @@ class FloatingCaptureService : Service() {
     private fun showPanel() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val actions = listOf(
-            Action(R.drawable.ic_capture_shutter, "截圖") { startCapture(Mode.SCREEN) },
-            Action(R.drawable.ic_long_single, "長截圖（一張圖）") { startCapture(Mode.LONG_ONE) },
-            Action(R.drawable.ic_long_multi, "長截圖（多張圖）") { startCapture(Mode.LONG_MANY) },
-            Action(R.drawable.ic_settings, "設定") { openSettings() },
-            Action(R.drawable.ic_folder, "開啟截圖資料夾") { openFolder() },
-            Action(R.drawable.ic_close_app, "關閉APP") { closeApp() }
+            Action(R.drawable.glyph_single, "單張截圖") { startCapture(Mode.SCREEN) },
+            Action(R.drawable.glyph_stitch, "拼接長圖") { startCapture(Mode.LONG_ONE) },
+            Action(R.drawable.glyph_pages, "分段截圖") { startCapture(Mode.LONG_MANY) },
+            Action(R.drawable.glyph_controls, "擷取首頁") { openSettings() },
+            Action(R.drawable.glyph_folder, "截圖資料夾") { openFolder() },
+            Action(R.drawable.glyph_close, "關閉工具") { closeApp() }
         )
         val view = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             background = GradientDrawable().apply {
-                setColor(Color.argb(242, 255, 247, 252))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(2), Color.WHITE)
+                setColor(FOREST)
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), Color.rgb(92, 118, 100))
             }
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             elevation = dp(10).toFloat()
         }
         actions.forEachIndexed { index, action ->
-            view.addView(actionRow(action), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply {
-                if (index > 0) topMargin = dp(2)
-            })
+            if (index == 3) {
+                val divider = View(this).apply { setBackgroundColor(Color.rgb(83, 112, 95)) }
+                view.addView(divider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    setMargins(dp(10), dp(2), dp(10), dp(2))
+                })
+            }
+            view.addView(actionRow(action, primary = index == 0), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
         }
         val layout = WindowManager.LayoutParams(
             panelWidth(actions.map { it.label }),
@@ -182,6 +190,7 @@ class FloatingCaptureService : Service() {
         panel = view
         params = layout
         windowManager.addView(view, layout)
+        sessionRunning.value = true
         clusterX = dp(8)
         clusterY = dp(88)
         movePanel(clusterX, clusterY)
@@ -194,17 +203,19 @@ class FloatingCaptureService : Service() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val widest = labels.maxOf { paint.measureText(it) }
-        return (widest + dp(8 + 8 + 10 + 32 + 8 + 12)).toInt()
+        return kotlin.math.ceil(widest).toInt() + dp(5 + 5 + 10 + 21 + 8 + 12) + 2
     }
 
-    private fun actionRow(action: Action): View {
+    private fun actionRow(action: Action, primary: Boolean): View {
+        val foreground = if (primary) FOREST else Color.rgb(239, 244, 232)
         val icon = ImageView(this).apply {
             setImageResource(action.icon)
+            setColorFilter(foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         val label = TextView(this).apply {
             text = action.label
-            setTextColor(INK)
+            setTextColor(foreground)
             textSize = 13f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
@@ -216,22 +227,19 @@ class FloatingCaptureService : Service() {
             setPadding(dp(10), 0, dp(12), 0)
             contentDescription = action.label
             isClickable = true
-            background = ripple()
-            addView(icon, LinearLayout.LayoutParams(dp(32), dp(32)))
+            isFocusable = true
+            val fill = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(if (primary) Color.rgb(255, 215, 130) else FOREST)
+            }
+            background = RippleDrawable(ColorStateList.valueOf(Color.argb(60, 145, 164, 134)), fill, null)
+            addView(icon, LinearLayout.LayoutParams(dp(21), dp(21)))
             addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(8)
             })
             setOnClickListener { action.onClick() }
             setOnTouchListener(dragListener())
         }
-    }
-
-    private fun ripple(): android.graphics.drawable.Drawable? {
-        val attrs = intArrayOf(android.R.attr.selectableItemBackground)
-        val typed = obtainStyledAttributes(attrs)
-        val drawable = typed.getDrawable(0)
-        typed.recycle()
-        return drawable
     }
 
     /** Dragging any row moves the whole panel; a touch that stays inside the slop remains a click. */
@@ -243,15 +251,25 @@ class FloatingCaptureService : Service() {
                 dragStartX = clusterX
                 dragStartY = clusterY
                 dragging = false
+                view.isPressed = true
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downRawX
                 val dy = event.rawY - downRawY
                 if (!dragging && hypot(dx.toDouble(), dy.toDouble()) > ViewConfiguration.get(this).scaledTouchSlop) dragging = true
-                if (dragging) movePanel(dragStartX - dx.toInt(), dragStartY + dy.toInt())
+                if (dragging) {
+                    view.isPressed = false
+                    movePanel(dragStartX - dx.toInt(), dragStartY + dy.toInt())
+                }
             }
-            MotionEvent.ACTION_UP -> if (!dragging) view.performClick()
-            MotionEvent.ACTION_CANCEL -> dragging = false
+            MotionEvent.ACTION_UP -> {
+                view.isPressed = false
+                if (!dragging) view.performClick()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                view.isPressed = false
+                dragging = false
+            }
         }
         true
     }
@@ -573,6 +591,7 @@ class FloatingCaptureService : Service() {
     private fun shutdown() {
         if (stopping) return
         stopping = true
+        sessionRunning.value = false
         captureGen++
         handler.removeCallbacksAndMessages(null)
         unmute()
@@ -633,7 +652,9 @@ class FloatingCaptureService : Service() {
     private data class Action(val icon: Int, val label: String, val onClick: () -> Unit)
 
     companion object {
-        private val INK = Color.rgb(46, 16, 101)
+        private val FOREST = Color.rgb(24, 61, 50)
+        private val sessionRunning = MutableStateFlow(false)
+        val running = sessionRunning.asStateFlow()
         private const val CHANNEL_ID = "floating_capture"
         private const val NOTIFICATION_ID = 102
         private const val HIDE_MILLIS = 320L

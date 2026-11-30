@@ -4,10 +4,10 @@ Native Android and iOS starter projects for a screen-capture utility.
 
 ## What is implemented
 
-- Android: grant overlay and MediaProjection consent once, then a floating cluster of three buttons — capture, return to this app, close — stays on top of every screen. Capture hides the cluster, saves a PNG of the visible display to `Pictures/Screenshot Capture`, and reports the result in a toast.
+- Android users can start or stop the floating toolbar from the home screen. After system authorization, the toolbar offers single screenshots, stitched long screenshots and separate scrolling captures. It also opens capture settings or the screenshot folder and can close the tool. Images are saved in `Pictures/Screenshot Capture`.
 - Android: the cluster is draggable from any of its buttons and stays inside the screen bounds; the mirrored display is re-created after a rotation so captures keep the current screen size.
 - Android: the `STREAM_SYSTEM` volume is recorded, muted only while the screenshot is written, and restored from every completion, cancellation, and failure route.
-- iOS: an honest native UI explains the operating-system restriction. Apple does not allow an App Store app to capture another app's screen, enumerate other apps, or set the device's system volume. This is not a missing permission that can be added.
+- iOS includes expandable guides to button screenshots, AssistiveTouch and screen recording through Control Center. The help sheet explains the system restrictions on cross-app capture and volume.
 
 ## Important platform boundaries
 
