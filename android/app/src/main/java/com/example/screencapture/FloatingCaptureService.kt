@@ -311,25 +311,35 @@ class FloatingCaptureService : Service() {
         val gen = ++captureGen
         finishLong = false
         setPanelHidden(true)
-        if (mode == Mode.SCREEN) {
-            handler.postDelayed({
-                if (!active(gen)) return@postDelayed
-                grabSingle(gen)
-            }, HIDE_MILLIS)
+        val mirror = display
+        val frames = reader
+        if (mirror == null || frames == null) {
+            toast("擷取工作階段已結束，請重新啟用工具列")
+            finishCapture(gen)
             return
         }
-        finishAction = true
-        val hint = if (mode == Mode.LONG_ONE) {
-            "請慢慢往下捲，每次大約半個畫面。接好後點通知的「完成」。"
-        } else {
-            "請慢慢往下捲。每一段會各存一張，完成後點通知的「完成」。"
+        // SurfaceFlinger may stop delivering buffers while the shared app is still.
+        // Reattach after the overlay disappears to request a fresh first frame.
+        mirror.surface = null
+        if (mode != Mode.SCREEN) {
+            finishAction = true
+            val hint = if (mode == Mode.LONG_ONE) {
+                "請慢慢往下捲，每次大約半個畫面。接好後點通知的「完成」。"
+            } else {
+                "請慢慢往下捲。每一段會各存一張，完成後點通知的「完成」。"
+            }
+            notify(hint)
+            toast(hint, long = true)
         }
-        notify(hint)
-        toast(hint, long = true)
-        val stitch = mode == Mode.LONG_ONE
         handler.postDelayed({
             if (!active(gen)) return@postDelayed
-            Thread({ longCapture(gen, stitch) }, "long-capture").start()
+            frames.acquireLatestImage()?.close()
+            mirror.surface = frames.surface
+            if (mode == Mode.SCREEN) {
+                grabSingle(gen)
+            } else {
+                Thread({ longCapture(gen, mode == Mode.LONG_ONE) }, "long-capture").start()
+            }
         }, HIDE_MILLIS)
     }
 
@@ -525,9 +535,9 @@ class FloatingCaptureService : Service() {
 
     private fun finishCapture(gen: Int) {
         handler.post {
+            if (gen != captureGen || stopping) return@post
             finishAction = false
             finishLong = false
-            if (gen != captureGen || stopping) return@post
             setPanelHidden(false)
             capturing = false
             notify("懸浮擷取按鈕已啟用")

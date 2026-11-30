@@ -13,7 +13,7 @@ Native Android and iOS starter projects for a screen-capture utility.
 
 Android's MediaProjection prompt is mandatory, and the overlay permission must be granted before the floating buttons can appear. The system captures the display, not an arbitrary package: whatever is on screen when the capture button is tapped is what gets saved. Secure content and apps using `FLAG_SECURE` remain unavailable.
 
-The mirrored display only produces a frame when the screen changes, so a completely still screen can need a moment; the capture retries briefly and says so if no frame arrives.
+After hiding the toolbar, Android requests a fresh frame from the shared screen. You can capture the same still page again without scrolling or restarting the session.
 
 On some devices or regions the camera shutter sound is enforced by the OS. An app cannot reliably override that policy; this project only controls Android's system-sound stream when the device permits it.
 
