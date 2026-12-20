@@ -39,18 +39,26 @@ class MainActivity : ComponentActivity() {
         var feedback by rememberSaveable { mutableStateOf<String?>(null) }
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = result.data
-            if (result.resultCode == RESULT_OK && data != null) {
+            val data = approvedProjection(result.resultCode == RESULT_OK, result.data)
+            if (data != null) {
                 ContextCompat.startForegroundService(this, FloatingCaptureService.startIntent(this, result.resultCode, data))
             } else {
                 feedback = "已取消螢幕擷取授權。準備好時，可再次啟用。"
             }
         }
-        val notification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            projection.launch(manager.createScreenCaptureIntent())
+        var notificationDeclined by rememberSaveable { mutableStateOf(false) }
+        val notification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notificationDeclined = !granted
+            if (notificationStep(granted, notificationDeclined, fromResult = true) == NotificationStep.RETURN_HOME) {
+                feedback = "未開啟通知。再次點選啟用可繼續授權，屆時可回首頁停用工具列。"
+            } else {
+                projection.launch(manager.createScreenCaptureIntent())
+            }
         }
         val requestCapture = {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            val granted = Build.VERSION.SDK_INT < 33 ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (notificationStep(granted, notificationDeclined, fromResult = false) == NotificationStep.ASK) {
                 notification.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 projection.launch(manager.createScreenCaptureIntent())
