@@ -9,5 +9,10 @@ internal fun notificationStep(granted: Boolean, declined: Boolean, fromResult: B
     else -> NotificationStep.ASK
 }
 
-internal fun <T : Any> approvedProjection(approved: Boolean, data: T?): T? =
-    data.takeIf { approved }
+internal enum class ProjectionStep { CANCELLED, OVERLAY_REQUIRED, START }
+
+internal fun projectionStep(approved: Boolean, data: Any?, overlayAllowed: () -> Boolean) = when {
+    !approved || data == null -> ProjectionStep.CANCELLED
+    !overlayAllowed() -> ProjectionStep.OVERLAY_REQUIRED
+    else -> ProjectionStep.START
+}

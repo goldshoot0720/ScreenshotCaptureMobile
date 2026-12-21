@@ -16,10 +16,14 @@ class CapturePermissionTest {
     }
 
     @Test fun canceledOrIncompleteProjectionCannotStartCapture() {
-        val token = Any()
-        assertNull(approvedProjection(false, token))
-        assertNull(approvedProjection(false, null))
-        assertNull(approvedProjection<Any>(true, null))
-        assertSame(token, approvedProjection(true, token))
+        val unexpectedCheck = { error("Cancellation should finish immediately") }
+        assertEquals(ProjectionStep.CANCELLED, projectionStep(false, Any(), unexpectedCheck))
+        assertEquals(ProjectionStep.CANCELLED, projectionStep(false, null, unexpectedCheck))
+        assertEquals(ProjectionStep.CANCELLED, projectionStep(true, null, unexpectedCheck))
+    }
+
+    @Test fun overlayRevokedDuringConsentRequiresFreshAuthorization() {
+        assertEquals(ProjectionStep.OVERLAY_REQUIRED, projectionStep(true, Any()) { false })
+        assertEquals(ProjectionStep.START, projectionStep(true, Any()) { true })
     }
 }

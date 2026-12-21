@@ -37,13 +37,17 @@ class MainActivity : ComponentActivity() {
     private fun CaptureHome() {
         val running by FloatingCaptureService.running.collectAsState()
         var feedback by rememberSaveable { mutableStateOf<String?>(null) }
+        val overlayHint = "請在系統設定允許「顯示在其他應用程式上層」，再啟用工具列。"
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = approvedProjection(result.resultCode == RESULT_OK, result.data)
-            if (data != null) {
-                ContextCompat.startForegroundService(this, FloatingCaptureService.startIntent(this, result.resultCode, data))
-            } else {
-                feedback = "已取消螢幕擷取授權。準備好時，可再次啟用。"
+            val data = result.data
+            val step = projectionStep(result.resultCode == RESULT_OK, data) { Settings.canDrawOverlays(this) }
+            when (step) {
+                ProjectionStep.CANCELLED -> feedback = "已取消螢幕擷取授權。準備好時，可再次啟用。"
+                ProjectionStep.OVERLAY_REQUIRED -> feedback = overlayHint
+                ProjectionStep.START -> ContextCompat.startForegroundService(
+                    this, FloatingCaptureService.startIntent(this, result.resultCode, requireNotNull(data))
+                )
             }
         }
         var notificationDeclined by rememberSaveable { mutableStateOf(false) }
@@ -66,7 +70,7 @@ class MainActivity : ComponentActivity() {
         }
         val overlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (Settings.canDrawOverlays(this)) requestCapture()
-            else feedback = "請在系統設定允許「顯示在其他應用程式上層」，再啟用工具列。"
+            else feedback = overlayHint
         }
         CaptureScreen(
             running = running,
