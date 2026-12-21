@@ -20,16 +20,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Read Android version
+      - name: Prepare Android version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(awk -F'"' '/^[[:space:]]*versionName = / {print $2}' android/app/build.gradle.kts)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "TAG=v$version" >> "$GITHUB_ENV"
+          latest=$(gh release view --json tagName --jq .tagName)
+          python3 .github/android-version.py "$latest" >> "$GITHUB_ENV"
       - name: Restore project debug signing key
         env:
           KEYSTORE: ${{ secrets.SCREENSHOT_DEBUG_KEYSTORE }}
@@ -42,6 +44,7 @@ jobs:
         working-directory: android
         run: bash gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Publish new versions
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,19 +56,18 @@ jobs:
             echo "Tag already exists. Check its commit before publishing."
             exit 1
           fi
+          gh auth setup-git
+          if ! git diff --quiet -- android/app/build.gradle.kts; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Bump Android to $TAG" -- android/app/build.gradle.kts
+            git push origin HEAD:main
+          fi
           cp assets/icons/launcher/adaptive/_preview_square.png app-icon.png
           cat > notes.md <<EOF_NOTES
           <img src="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/assets/icons/launcher/adaptive/_preview_square.png" alt="螢幕擷取" width="120">
 
           Android 10 以上可下載 `app-debug.apk` 安裝測試。圖示為 `app-icon.png`。
           EOF_NOTES
-          if [[ "$TAG" == v1.0.15 ]]; then
-            cat >> notes.md <<'NOTES'
-
-          - 取消或拒絕通知權限時會回到首頁。再次點選啟用即可繼續擷取授權。
-          - 修正單張截圖的首幀更新。
-          - 本版改用專案固定偵錯簽章。從 v1.0.14 升級需先備份資料，移除舊版後再安裝並重新授權。
-          NOTES
-          fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md \
+          gh release create "$TAG" --target "$(git rev-parse HEAD)" --generate-notes --title "$TAG" --notes-file notes.md \
             android/app/build/outputs/apk/debug/app-debug.apk app-icon.png
