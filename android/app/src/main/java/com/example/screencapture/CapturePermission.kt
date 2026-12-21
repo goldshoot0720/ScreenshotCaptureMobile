@@ -16,3 +16,7 @@ internal fun projectionStep(approved: Boolean, data: Any?, overlayAllowed: () ->
     !overlayAllowed() -> ProjectionStep.OVERLAY_REQUIRED
     else -> ProjectionStep.START
 }
+
+// Some devices expose only the system-wide overlay settings list.
+internal fun openOverlaySettings(launch: (appSpecific: Boolean) -> Boolean): Boolean =
+    launch(true) || launch(false)

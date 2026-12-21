@@ -82,7 +82,21 @@ class MainActivity : ComponentActivity() {
                 } else if (Settings.canDrawOverlays(this)) {
                     requestCapture()
                 } else {
-                    overlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    val opened = openOverlaySettings { appSpecific ->
+                        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                        if (appSpecific) intent.data = Uri.parse("package:$packageName")
+                        try {
+                            overlay.launch(intent)
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            false
+                        } catch (_: SecurityException) {
+                            false
+                        }
+                    }
+                    if (!opened) {
+                        feedback = "無法開啟授權頁面。請到系統設定搜尋「顯示在其他應用程式上層」，允許螢幕擷取後再試。"
+                    }
                 }
             },
             onOpenFolder = {
