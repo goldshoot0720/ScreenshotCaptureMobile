@@ -27,7 +27,7 @@ source = build.read_text()
 current, code = version(source)
 if current < previous or code < old_code:
     sys.exit("Refusing version rollback")
-if not git("diff", "--name-only", tag, "HEAD", "--", "android/app/src/main",
+if "--force-release" not in sys.argv[2:] and not git("diff", "--name-only", tag, "HEAD", "--", "android/app/src/main",
            str(build), "android/build.gradle.kts", "android/gradle",
            "android/settings.gradle.kts", "android/gradle.properties"):
     sys.exit(0)

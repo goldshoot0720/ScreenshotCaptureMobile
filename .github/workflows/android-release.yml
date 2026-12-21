@@ -31,7 +31,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           latest=$(gh release view --json tagName --jq .tagName)
-          python3 .github/android-version.py "$latest" >> "$GITHUB_ENV"
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            args+=(--force-release)
+          fi
+          python3 .github/android-version.py "$latest" "${args[@]}" >> "$GITHUB_ENV"
       - name: Restore project debug signing key
         env:
           KEYSTORE: ${{ secrets.SCREENSHOT_DEBUG_KEYSTORE }}
